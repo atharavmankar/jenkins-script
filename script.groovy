@@ -1,24 +1,54 @@
-pipeline{
+
+pipeline {
     agent any
 
-    stages{
-        stage('Pull'){
-            steps{
-                git branch: 'main', 
-                credentialsId: '923ff7bd-7b77-46a2-8cb2-87aa677b5d8d', 
-                url: 'https://github.com/atharavmankar/nodejs-project.git'
-                echo 'Pulling'
+    stages {
+
+        stage('Clone') {
+            steps {
+                echo 'Repository fetched by Jenkins'
+                sh 'ls -la'
             }
         }
-        stage('Test'){
-            steps{
-                echo 'Testing...'
+
+        stage('Install Dependencies') {
+            steps {
+                sh '''
+                cd /var/lib/jenkins/workspace/repo-to-deploy/python-project/
+                    python3 -m venv venv
+                    . venv/bin/activate
+                    pip install -r requirements.txt
+                '''
             }
         }
-        stage('Deploy'){
-            steps{
-                echo 'Deploying...'
+
+        stage('Test') {
+            steps {
+                sh '''
+                    . venv/bin/activate
+                    python -m pytest tests/
+                '''
             }
+        }
+
+        stage('Deploy') {
+            steps {
+                echo 'Deploying application'
+                sh '''
+                    . venv/bin/activate
+                    nohup python app.py > app.log 2>&1 &
+                '''
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'CI/CD Pipeline Successful!'
+        }
+
+        failure {
+            echo 'CI/CD Pipeline Failed!'
         }
     }
 }
