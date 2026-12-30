@@ -4,73 +4,44 @@ pipeline {
 
     stages {
 
-        stage('Clone Repository') {
-            steps {
-                echo 'Cloning GitHub Repository'
-                sh 'pwd'
-                sh 'ls -la'
-            }
-        }
-
-        stage('Create Virtual Environment') {
+        stage('Start nginx') {
             steps {
                 sh '''
-                    python3 -m venv venv
+                    sudo systemctl start nginx
+                    sudo systemctl enable nginx
+                    sudo systemctl status nginx
                 '''
             }
         }
 
-        stage('Install Dependencies') {
+         stage('Clone the Repository') {
             steps {
                 sh '''
-                    ./venv/bin/pip install --upgrade pip
-                    ./venv/bin/pip install -r requirements.txt
-                    ./venv/bin/pip install gunicorn
+                    git clone https://github.com/atharavmankar/jenkins-script.git
+                    cd /var/lib/jenkins/workspace/jenkins-script
+                    
                 '''
             }
         }
 
-        stage('Stop Previous Application') {
+
+        stage('Move file to /var/www/html') {
             steps {
                 sh '''
-                    if [ -f gunicorn.pid ]; then
-                        OLD_PID=$(cat gunicorn.pid)
+                    sudo cp -r * /usr/share/nginx/html/
+                    sudo chown -R nginx:nginx /usr/share/nginx/html/
 
-                        if kill -0 "$OLD_PID" 2>/dev/null; then
-                            kill "$OLD_PID"
-                        fi
-
-                        rm -f gunicorn.pid
-                    fi
                 '''
             }
         }
 
-        stage('Deploy Using Gunicorn') {
+        stage('Setup Successful Deployment') {
             steps {
-                sh '''
-                    ./venv/bin/gunicorn \
-                        --daemon \
-                        --workers 2 \
-                        --bind 75.101.182.99:5000 \
-                        --access-logfile app-access.log \
-                        --error-logfile app-error.log \
-                        --pid gunicorn.pid \
-                        app:app
-
-                    sleep 3
-
-                    if [ -f gunicorn.pid ] && \
-                       kill -0 "$(cat gunicorn.pid)" 2>/dev/null; then
-                        echo "Gunicorn started successfully"
-                    else
-                        echo "Gunicorn failed to start"
-                        cat app-error.log
-                        exit 1
-                    fi
-                '''
+                echo 'Deployment completed successfully!'
             }
         }
+
+    
 
     }
 
