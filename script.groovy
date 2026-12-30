@@ -14,7 +14,7 @@ pipeline {
         stage('Install Dependencies') {
             steps {
                 sh '''
-                cd /var/lib/jenkins/workspace/repo-to-deploy/python-project/
+                cd /var/lib/jenkins/workspace/repo-to-deploy/
                     python3 -m venv venv
                     . venv/bin/activate
                     pip install -r requirements.txt
@@ -36,7 +36,8 @@ pipeline {
                 echo 'Deploying application'
                 sh '''
                     . venv/bin/activate
-                    nohup python app.py > app.log 2>&1 &
+                    nohup ./venv/bin/python -u app.py \
+                        > app.log 2>&1 < /dev/null &
                 '''
             }
         }
