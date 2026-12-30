@@ -14,6 +14,7 @@ pipeline {
         stage('Install Dependencies') {
             steps {
                 sh '''
+                    cd /var/lib/jenkins/workspace/repo-to-deploy/
                     python3 -m venv venv
                     ./venv/bin/pip install -r requirements.txt
                 '''
