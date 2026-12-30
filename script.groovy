@@ -4,54 +4,63 @@ pipeline {
 
     stages {
 
-        stage('Start nginx') {
+        stage('Start Nginx') {
             steps {
                 sh '''
                     sudo systemctl start nginx
                     sudo systemctl enable nginx
-                    sudo systemctl status nginx
+                    sudo systemctl is-active nginx
                 '''
             }
         }
 
-         stage('Clone the Repository') {
+        stage('Check Repository') {
             steps {
                 sh '''
-                    git clone https://github.com/atharavmankar/jenkins-script.git
-                    cd /var/lib/jenkins/workspace/jenkins-script
-                    
+                    echo "Checking GitHub repository files..."
+                    ls -la "$WORKSPACE"
                 '''
             }
         }
 
-
-        stage('Move file to /var/www/html') {
+        stage('Move Files to Nginx Directory') {
             steps {
                 sh '''
-                    sudo cp -r * /usr/share/nginx/html/
-                    sudo chown -R nginx:nginx /usr/share/nginx/html/
+                    sudo cp -r "$WORKSPACE"/. /usr/share/nginx/html/
 
+                    # Set ownership according to the server OS
+                    if id nginx >/dev/null 2>&1; then
+                        sudo chown -R nginx:nginx /usr/share/nginx/html/
+                    else
+                        sudo chown -R www-data:www-data /usr/share/nginx/html/
+                    fi
                 '''
             }
         }
 
-        stage('Setup Successful Deployment') {
+        stage('Verify Deployment') {
             steps {
-                echo 'Deployment completed successfully!'
+                sh '''
+                    echo "Checking deployed files..."
+                    ls -la /usr/share/nginx/html/
+
+                    echo "Checking Nginx..."
+                    sudo systemctl status nginx --no-pager
+
+                    echo "Testing HTTP response..."
+                    curl -I http://localhost
+                '''
             }
         }
-
-    
-
     }
 
     post {
         success {
-            echo 'Python Application Deployed Successfully!'
+            echo 'Nginx application deployed successfully!'
         }
 
         failure {
-            echo 'Deployment Failed!'
+            echo 'Deployment failed! Check Jenkins console output.'
         }
     }
 }
