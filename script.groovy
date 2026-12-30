@@ -2,9 +2,12 @@ pipeline{
     agent any
 
     stages{
-        stage('Build'){
+        stage('Pull'){
             steps{
-                echo 'Building...'
+                git branch: 'main', 
+                credentialsId: '923ff7bd-7b77-46a2-8cb2-87aa677b5d8d', 
+                url: 'https://github.com/atharavmankar/nodejs-project.git'
+                echo 'Pulling'
             }
         }
         stage('Test'){
