@@ -4,9 +4,9 @@ pipeline {
 
     stages {
 
-        stage('Clone') {
+        stage('Clone Repository') {
             steps {
-                echo 'Repository cloned successfully'
+                echo 'Cloning GitHub Repository'
                 sh 'pwd'
                 sh 'ls -la'
             }
@@ -23,42 +23,60 @@ pipeline {
         stage('Install Dependencies') {
             steps {
                 sh '''
+                    ./venv/bin/pip install --upgrade pip
                     ./venv/bin/pip install -r requirements.txt
+                    ./venv/bin/pip install gunicorn
                 '''
             }
         }
 
-        stage('Test') {
+        stage('Stop Previous Application') {
             steps {
                 sh '''
-                    ./venv/bin/python --version
-                    ./venv/bin/pip list
+                    if [ -f gunicorn.pid ]; then
+                        OLD_PID=$(cat gunicorn.pid)
+
+                        if kill -0 "$OLD_PID" 2>/dev/null; then
+                            kill "$OLD_PID"
+                        fi
+
+                        rm -f gunicorn.pid
+                    fi
                 '''
             }
         }
 
-        stage('Deploy') {
+        stage('Deploy Using Gunicorn') {
             steps {
                 sh '''
-                    nohup ./venv/bin/python -u app.py > app.log 2>&1 < /dev/null &
-                    echo $! > app.pid
-                    sleep 2
+                    ./venv/bin/gunicorn \
+                        --daemon \
+                        --workers 2 \
+                        --bind 75.101.182.99:5000 \
+                        --access-logfile app-access.log \
+                        --error-logfile app-error.log \
+                        --pid gunicorn.pid \
+                        app:app
 
-                    if kill -0 $(cat app.pid); then
-                        echo "Application running successfully"
+                    sleep 3
+
+                    if [ -f gunicorn.pid ] && \
+                       kill -0 "$(cat gunicorn.pid)" 2>/dev/null; then
+                        echo "Gunicorn started successfully"
                     else
-                        echo "Application failed"
-                        cat app.log
+                        echo "Gunicorn failed to start"
+                        cat app-error.log
                         exit 1
                     fi
                 '''
             }
         }
+
     }
 
     post {
         success {
-            echo 'Deployment Successful!'
+            echo 'Python Application Deployed Successfully!'
         }
 
         failure {
